@@ -1,0 +1,49 @@
+name: Multi-OS System Check
+
+# Se ejecuta al hacer push o manual desde la interfaz de GitHub
+on: [push, workflow_dispatch]
+
+jobs:
+  system-info:
+    name: Check on ${{ matrix.os }}
+    strategy:
+
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+
+      - name: Recolectar Info (Linux/Mac)
+        if: runner.os != 'Windows'
+        run: |
+          echo "=== Información del Sistema (Unix-like) ===" > system-info.txt
+          echo "OS: ${{ runner.os }}" >> system-info.txt
+          uname -a >> system-info.txt
+          echo "--- Hardware ---" >> system-info.txt
+          # Comando específico según si es Linux o Mac para ver CPU
+          if [[ "${{ runner.os }}" == "Linux" ]]; then lscpu | head -n 10 >> system-info.txt; fi
+          if [[ "${{ runner.os }}" == "macOS" ]]; then sysctl -n machdep.cpu.brand_string >> system-info.txt; fi
+          echo "=== Fin de Reporte ===" >> system-info.txt
+
+
+      - name: Recolectar Info (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          Write-Output "=== Información del Sistema (Windows) ===" | Out-File -FilePath system-info.txt -Encoding utf8
+          Write-Output "OS: ${{ runner.os }}" | Out-File -FilePath system-info.txt -Append -Encoding utf8
+          Get-ComputerInfo | Select-Object OsName, OsArchitecture, WindowsVersion | Out-String | Out-File -FilePath system-info.txt -Append -Encoding utf8
+          Write-Output "=== Variables de Entorno (Selección) ===" | Out-File -FilePath system-info.txt -Append -Encoding utf8
+          Get-ChildItem Env: | Select-Object -First 5 | Out-String | Out-File -FilePath system-info.txt -Append -Encoding utf8
+
+ 
+      - name: Subir resultado como Artefacto
+        uses: actions/upload-artifact@v4
+        with:
+
+          name: reporte-sistema-${{ matrix.os }}
+          path: system-info.txt
